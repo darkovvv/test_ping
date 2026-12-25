@@ -88,7 +88,8 @@
 
   <script>
     const FOLDER = 'file';
-    const FALLBACK_FILE = '123.dt';
+    const FALLBACK_FILE = 'output.dt';
+    const GITHUB_API_URL = `https://api.github.com/repos/darkovvv/test_ping/contents/${FOLDER}`;
 
     const btn = document.getElementById('pingBtn');
     const statusEl = document.getElementById('status');
@@ -116,42 +117,23 @@
     }
 
     async function findLatestFileName() {
-      const listUrl = `${FOLDER}/?t=${Date.now()}`;
-      const res = await fetch(listUrl, {
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache'
-        }
+      const apiUrl = `${GITHUB_API_URL}?t=${Date.now()}`;
+      const res = await fetch(apiUrl, {
+        cache: 'no-store'
       });
 
       if (!res.ok) {
         return FALLBACK_FILE;
       }
 
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('text/html')) {
+      const items = await res.json();
+      if (!Array.isArray(items)) {
         return FALLBACK_FILE;
       }
 
-      const html = await res.text();
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      const links = Array.from(doc.querySelectorAll('a[href]'));
-
-      const files = [];
-      for (const link of links) {
-        const rawHref = link.getAttribute('href') || '';
-        if (!rawHref) continue;
-        if (rawHref.startsWith('?') || rawHref.startsWith('#')) continue;
-        if (rawHref === '../' || rawHref === './' || rawHref.endsWith('/')) continue;
-        if (/^https?:/i.test(rawHref)) continue;
-        if (rawHref.startsWith('/') && !decodeSafe(rawHref).includes(`/${FOLDER}/`)) continue;
-
-        const clean = rawHref.split('?')[0].split('#')[0];
-        const name = decodeSafe(clean.split('/').pop());
-        if (!name || name === '.' || name === '..' || name.startsWith('.')) continue;
-        files.push(name);
-      }
+      const files = items
+        .filter(item => item && item.type === 'file' && item.name && !item.name.startsWith('.'))
+        .map(item => item.name);
 
       if (files.length === 0) {
         return FALLBACK_FILE;
